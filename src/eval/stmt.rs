@@ -951,6 +951,16 @@ impl Engine {
                         }
                     }
 
+                    // A global constant cannot be made shared, so skip it as well
+                    #[cfg(not(feature = "no_function"))]
+                    #[cfg(not(feature = "no_module"))]
+                    if index.is_none()
+                        && scope.search(&var.name).is_none()
+                        && global.find_bare_constant(self, &var.name).is_some()
+                    {
+                        continue;
+                    }
+
                     // Search the scope
                     let index = index
                         .map(|n| scope.len() - n.get())

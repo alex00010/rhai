@@ -77,6 +77,7 @@ New features
 ------------
 
 * _Experimental_ custom syntax generator `rhai-syntax-gen` in `bin` to generate a custom syntax implementation from an EBNF grammar ([`#1254`](https://github.com/rhaiscript/rhai/pull/1254)).
+* A new option, `Engine::set_allow_bare_global_constants`, lets functions use global constants without the `global` namespace, so `const X = 1; fn f() { X } f()` gives 1. It is off by default (thanks [`@alex00010`](https://github.com/alex00010)).
 
 Enhancements
 ------------

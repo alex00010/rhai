@@ -85,6 +85,29 @@ fn redeclared_global_constants_agree() {
     }
 }
 
+#[cfg(not(feature = "no_function"))]
+#[cfg(not(feature = "no_module"))]
+#[test]
+fn bare_global_constants_agree() {
+    let mut engine = corpus::engine();
+    engine.set_allow_bare_global_constants(true);
+
+    for script in [
+        "const X = 1; fn f() { X } f()",
+        "const X = 1; fn f() { X = 2; } f()",
+        "const X = 1; fn f() { X += 1; } f()",
+        "let r = f(); const X = 1; fn f() { X } r",
+        #[cfg(not(feature = "no_index"))]
+        "const X = [1, 2, 3]; fn f() { X[1] } f()",
+        #[cfg(not(feature = "no_index"))]
+        "const X = [1, 2, 3]; fn f() { X[1] = 0; } f()",
+        #[cfg(not(feature = "no_closure"))]
+        "const X = 1; fn f() { let y = 2; let g = || X + y; g.call() } f()",
+    ] {
+        assert_eq!(run_vm(&engine, script), run_stock(&engine, script), "{script}");
+    }
+}
+
 #[test]
 fn vm_agrees_with_rhai() {
     let engine = corpus::engine();

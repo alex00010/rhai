@@ -32,6 +32,10 @@ bitflags! {
         const FAIL_ON_INVALID_MAP_PROPERTY = 0b_0001_0000_0000;
         /// Fast operators mode?
         const FAST_OPS = 0b_0010_0000_0000;
+        /// Can functions use global constants without the `global` namespace?
+        #[cfg(not(feature = "no_function"))]
+        #[cfg(not(feature = "no_module"))]
+        const BARE_GLOBAL_CONSTANTS = 0b_0100_0000_0000;
     }
 }
 
@@ -281,6 +285,31 @@ impl Engine {
     #[inline(always)]
     pub fn set_fast_operators(&mut self, enable: bool) -> &mut Self {
         self.options.set(LangOptions::FAST_OPS, enable);
+        self
+    }
+    /// Can functions use global constants without the `global` namespace?
+    /// Default is `false`.
+    ///
+    /// Not available under `no_function` or `no_module`.
+    #[cfg(not(feature = "no_function"))]
+    #[cfg(not(feature = "no_module"))]
+    #[inline(always)]
+    #[must_use]
+    pub const fn allow_bare_global_constants(&self) -> bool {
+        self.options.contains(LangOptions::BARE_GLOBAL_CONSTANTS)
+    }
+    /// Set whether functions can use global constants without the `global` namespace.
+    ///
+    /// A variable that is not found inside a function is then looked up among the global constants.
+    ///
+    /// [Strict variables mode][Engine::set_strict_variables] still requires the namespace.
+    ///
+    /// Not available under `no_function` or `no_module`.
+    #[cfg(not(feature = "no_function"))]
+    #[cfg(not(feature = "no_module"))]
+    #[inline(always)]
+    pub fn set_allow_bare_global_constants(&mut self, enable: bool) -> &mut Self {
+        self.options.set(LangOptions::BARE_GLOBAL_CONSTANTS, enable);
         self
     }
 }

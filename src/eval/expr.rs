@@ -128,6 +128,13 @@ impl Engine {
             return Ok(val.into());
         }
 
+        // Or a global constant
+        #[cfg(not(feature = "no_function"))]
+        #[cfg(not(feature = "no_module"))]
+        if let Some(val) = global.find_bare_constant(self, var_name) {
+            return Ok(val.into());
+        }
+
         Err(ERR::ErrorVariableNotFound(var_name.to_string(), expr.position()).into())
     }
     /// Search for a variable within the scope or within imports,

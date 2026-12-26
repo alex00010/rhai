@@ -162,6 +162,24 @@ impl Clone for GlobalRuntimeState {
 }
 
 impl GlobalRuntimeState {
+    /// Find a global constant by its bare name, if
+    /// [`Engine::allow_bare_global_constants`] is enabled.
+    #[cfg(not(feature = "no_function"))]
+    #[cfg(not(feature = "no_module"))]
+    pub(crate) fn find_bare_constant(&self, engine: &Engine, name: &str) -> Option<crate::Dynamic> {
+        if !engine.allow_bare_global_constants() {
+            return None;
+        }
+        let constants = self.constants.as_ref()?;
+        let mut value = crate::func::locked_read(constants)
+            .unwrap()
+            .get(name)?
+            .clone();
+        // Global constants are read-only
+        value.set_access_mode(crate::types::dynamic::AccessMode::ReadOnly);
+        Some(value)
+    }
+
     /// Get the length of the stack of globally-imported [modules][crate::Module].
     ///
     /// Not available under `no_module`.

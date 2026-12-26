@@ -1225,10 +1225,10 @@ impl<'e> Vm<'e> {
     ///
     /// The search is `load_named`'s and the order is observable: a resolver
     /// registered with `Engine::on_var` sees the name before the scope does,
-    /// and a name in no scope is looked for among the global modules and then the
-    /// script functions before it is reported missing. It runs exactly once: a
-    /// chain is one instruction, so unlike [`Op::CallRef`] there is nothing to
-    /// resolve twice.
+    /// and a name in no scope is looked for among the global modules, the script
+    /// functions and then the global constants before it is reported missing.
+    /// It runs exactly once: a chain is one instruction, so unlike
+    /// [`Op::CallRef`] there is nothing to resolve twice.
     ///
     /// [`EvalAltResult::ErrorVariableNotFound`] is reported against the *variable*,
     /// which is why [`Root::Named`] carries a position of its own.
@@ -1299,11 +1299,15 @@ impl<'e> Vm<'e> {
                 // marked read-only, because the value of the read is a clone
                 // of the constant and considered mutable. Only the constant
                 // variable itself is read-only.
-                self.engine
+                let value = self
+                    .engine
                     .global_modules
                     .iter()
                     .find_map(|module| module.get_var(name))
-                    .or_else(|| script_fn_ptr(program, name))
+                    .or_else(|| script_fn_ptr(program, name));
+                #[cfg(all(not(feature = "no_function"), not(feature = "no_module")))]
+                let value = value.or_else(|| self.global.find_bare_constant(self.engine, name));
+                value
                     .map(|value| ChainRoot {
                         value: RootValue::Detached(value),
                         pos: var_pos,
@@ -2134,6 +2138,7 @@ impl<'e> Vm<'e> {
     /// 2) a var in the scope
     /// 3) a constant var among global modules
     /// 4) this [`Program`]'s script functions (as a [function pointer][crate::FnPtr])
+    /// 5) a global constant, if [`Engine::allow_bare_global_constants`] is enabled
     ///
     /// `flatten` is what the two reads differ by, and only for a scope entry:
     /// a value position wants what a shared cell contains, and a capture wants
@@ -2174,7 +2179,18 @@ impl<'e> Vm<'e> {
         }
 
         // A script function.
-        script_fn_ptr(program, name).ok_or_else(|| missing(name, pos))
+        if let Some(value) = script_fn_ptr(program, name) {
+            return Ok(value);
+        }
+
+        // A global constant.
+        #[cfg(not(feature = "no_function"))]
+        #[cfg(not(feature = "no_module"))]
+        if let Some(value) = self.global.find_bare_constant(self.engine, name) {
+            return Ok(value);
+        }
+
+        Err(missing(name, pos))
     }
 
     /// Put a global-level constant into the global module, if there is any function to use it.
@@ -2335,6 +2351,9 @@ impl<'e> Vm<'e> {
                 let mut target = place(entry, name, pos)?;
                 self.store(program, op, &mut target, rhs, pos)
             }
+            // A global constant.
+            #[cfg(all(not(feature = "no_function"), not(feature = "no_module")))]
+            None if self.global.find_bare_constant(self.engine, name).is_some() => Err(constant()),
             // Not a variable at all. A module's is a value rather than a
             // place, so writing to one is the same refusal as writing to a
             // `const`.
@@ -4723,7 +4742,16 @@ impl<'e> Vm<'e> {
                             pc += width;
                             continue;
                         }
-                        Some(scope.search(name).ok_or_else(|| missing(name, pos()))?)
+                        let index = scope.search(name);
+                        // A global constant cannot be made shared either.
+                        #[cfg(all(not(feature = "no_function"), not(feature = "no_module")))]
+                        if index.is_none()
+                            && self.global.find_bare_constant(self.engine, name).is_some()
+                        {
+                            pc += width;
+                            continue;
+                        }
+                        Some(index.ok_or_else(|| missing(name, pos()))?)
                     };
 
                     if let Some(index) = entry {

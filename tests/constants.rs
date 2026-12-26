@@ -192,3 +192,57 @@ fn test_constant_mut() {
 
     assert!(matches!(*engine.eval_with_scope::<()>(&mut scope, "MY_NUMBER.value = 42;").unwrap_err(), EvalAltResult::ErrorNonPureMethodCallOnConstant(..)));
 }
+
+#[cfg(not(feature = "no_function"))]
+#[cfg(not(feature = "no_module"))]
+#[test]
+fn test_constant_bare_global() {
+    let mut engine = Engine::new();
+    engine.register_fn("foo", || 42 as INT);
+
+    assert!(!engine.allow_bare_global_constants());
+    assert!(matches!(
+        engine.eval::<INT>("const X = 1; fn f() { X } f()").unwrap_err().unwrap_inner(),
+        EvalAltResult::ErrorVariableNotFound(x, ..) if x == "X"
+    ));
+
+    engine.set_allow_bare_global_constants(true);
+
+    for optimize in [false, true] {
+        #[cfg(not(feature = "no_optimize"))]
+        engine.set_optimization_level(if optimize { rhai::OptimizationLevel::Full } else { rhai::OptimizationLevel::None });
+        #[cfg(feature = "no_optimize")]
+        let _ = optimize;
+
+        for (script, expected) in [
+            ("const X = 1; fn f() { X } f()", 1),
+            ("const X = foo(); fn f() { X } f()", 42),
+            ("fn f() { X } const X = 1; f()", 1),
+            // Same as `global::X`
+            ("const X = 1; fn f() { X } const X = 2; f()", 2),
+            // Everything else comes first
+            ("const X = 1; fn f(X) { X } f(2)", 2),
+            ("const X = 1; fn f() { let X = 2; X } f()", 2),
+            (r#"const X = 1; fn f() { eval("let X = 5;"); X } f()"#, 5),
+            #[cfg(not(any(feature = "no_closure", feature = "no_object")))]
+            ("const X = 1; fn f() { let y = 2; let g = || X + y; g.call() } f()", 3),
+            #[cfg(not(feature = "no_index"))]
+            ("const X = [1, 2, 3]; fn f() { X[1] } f()", 2),
+        ] {
+            assert_eq!(engine.eval::<INT>(script).unwrap(), expected, "{script}");
+        }
+
+        for script in ["const X = 1; fn f() { X = 2; } f()", "const X = 1; fn f() { X += 1; } f()"] {
+            assert!(matches!(
+                engine.eval::<()>(script).unwrap_err().unwrap_inner(),
+                EvalAltResult::ErrorAssignmentToConstant(x, ..) if x == "X"
+            ));
+        }
+
+        assert!(matches!(
+            engine.eval::<INT>("let r = f(); const X = 1; fn f() { X } r").unwrap_err().unwrap_inner(),
+            EvalAltResult::ErrorVariableNotFound(x, ..) if x == "X"
+        ));
+        assert!(engine.eval::<INT>("let X = 1; fn f() { X } f()").is_err());
+    }
+}
