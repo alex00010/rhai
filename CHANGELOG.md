@@ -71,13 +71,13 @@ Bug fixes
 * The optimizer no longer folds a namespace-qualified constant (thanks [`@alex00010`](https://github.com/alex00010) [`#1290`](https://github.com/rhaiscript/rhai/pull/1290), [`#1291`](https://github.com/rhaiscript/rhai/pull/1291)).
 * The optimizer no longer removes the type check on the other operand of `&&` and `||` when one side is a constant (thanks [`@ethanstoner`](https://github.com/ethanstoner) and Claude [`#1285`](https://github.com/rhaiscript/rhai/pull/1285)).
 * In Rhai Grain, a `return` inside a block, a loop or a `catch` no longer leaves the variables declared there in the caller's `Scope` (thanks [`@ethanstoner`](https://github.com/ethanstoner) and Claude [`#1284`](https://github.com/rhaiscript/rhai/pull/1284)).
-* In Rhai Grain, `global::X` now gives the new value after the global constant `X` is declared again (e.g. `const X = 1; fn f() { global::X } const X = 2; f()`). Previously it gave the old one (thanks [`@alex00010`](https://github.com/alex00010)).
+* In Rhai Grain, `global::X` now gives the new value after the global constant `X` is declared again (e.g. `const X = 1; fn f() { global::X } const X = 2; f()`). Previously it gave the old one (thanks [`@alex00010`](https://github.com/alex00010) [`#1294`](https://github.com/rhaiscript/rhai/pull/1294)).
 
 New features
 ------------
 
 * _Experimental_ custom syntax generator `rhai-syntax-gen` in `bin` to generate a custom syntax implementation from an EBNF grammar ([`#1254`](https://github.com/rhaiscript/rhai/pull/1254)).
-* A new option, `Engine::set_allow_bare_global_constants`, lets functions use global constants without the `global` namespace, so `const X = 1; fn f() { X } f()` gives 1. It is off by default (thanks [`@alex00010`](https://github.com/alex00010)).
+* A new option, `Engine::set_allow_bare_global_constants`, lets functions use global constants without the `global` namespace, so `const X = 1; fn f() { X } f()` gives 1. It is off by default (thanks [`@alex00010`](https://github.com/alex00010) [`#1294`](https://github.com/rhaiscript/rhai/pull/1294)).
 
 Enhancements
 ------------
